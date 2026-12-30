@@ -142,6 +142,24 @@ button:disabled{opacity:.6;cursor:default}
   .mcards{align-items:flex-start}.mcards .hint{display:none}.mcard{min-width:104px}
   .seg{max-width:100%;overflow-x:auto}.seg button{white-space:nowrap}
 }
+
+/* ---- help ---- */
+.helpBtn{width:30px;height:30px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-2);font:inherit;font-weight:650;font-size:15px;cursor:pointer;flex:0 0 auto}
+.helpBtn:hover{border-color:var(--accent);color:var(--accent)}
+.status{margin-left:auto}
+.helpBody{padding:6px 20px 30px;font-size:14px;line-height:1.6}
+.helpBody h3{font-size:15.5px;margin:20px 0 6px}
+.helpBody ul,.helpBody ol{padding-left:22px;margin:6px 0}
+.helpBody li{margin:3px 0}
+.helpBody table{margin-top:6px}.helpBody td{vertical-align:top}
+details.fold{margin-bottom:14px}
+details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:"▸";color:var(--text-3);font-size:13px;transition:transform .15s}
+details.fold[open]>summary::before{transform:rotate(90deg)}
+details.fold>summary h2{margin:0}
+details.fold[open]>summary{margin-bottom:10px}
+@media (max-width:800px){ .status{width:auto;flex:1} .helpBtn{order:1} }
 </style>
 </head>
 <body>
@@ -149,9 +167,11 @@ button:disabled{opacity:.6;cursor:default}
   <div class="brand">Expense tracker</div>
   <nav id="nav"></nav>
   <div class="status" id="status"></div>
+  <button class="helpBtn" id="helpBtn" aria-label="Help: getting started" title="Help: getting started">?</button>
 </div></header>
 <main id="main"><div class="gate"><div class="card gcard"><p class="muted">Opening…</p></div></div></main>
 <div id="drawerHost"></div>
+<div id="helpHost"></div>
 <div class="toast" id="toast"></div>
 
 <script>/*!
@@ -194,7 +214,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 </script>
 <script>
 "use strict";
-const APP_VERSION="4.0.0";
+const APP_VERSION="4.1.0";
 // Older Safari (macOS Catalina): Array.prototype.at
 if(!Array.prototype.at) Object.defineProperty(Array.prototype,"at",{value:function(i){i=Math.trunc(i)||0;if(i<0)i+=this.length;return this[i];}});
 /* =====================================================================
@@ -858,13 +878,16 @@ VIEWS.forecast=()=>{
     <div class="card s3 kpi"><div class="l">Big bills in ${nName}</div><div class="v">${money(sum(Object.values(billsBetween(f.nS,monthEnd(f.nS)))))}</div><div class="d"><button class="link" data-tab="bills">Manage big bills</button></div></div>
   </div>
   <div class="g12">
-    <div class="card s5"><h2>${mName}: spent so far vs still to come</h2><div class="chart" style="height:${Math.max(280,f.rows.length*28+60)}px"><canvas id="cFc"></canvas></div></div>
-    <div class="card s7"><h2>By category <span class="hint">· click a row for its transactions</span></h2><table><thead><tr><th>Category</th><th>Type</th><th class="n">Spent so far</th><th class="n">${mName.slice(0,3)} projected</th><th class="n">${nName.slice(0,3)} projected</th><th class="n">Budget</th><th>Based on</th></tr></thead>
-      <tbody>${rows}</tbody><tfoot><tr><th>Total</th><th></th><th class="n">${money(T("actual"))}</th><th class="n">${money(T("thisMonth"))}</th><th class="n">${money(T("nextMonth"))}</th><th></th><th></th></tr></tfoot></table></div>
+    <div class="card s12"><h2>${mName}: spent so far vs still to come</h2><div class="chart" style="height:${Math.max(280,f.rows.length*28+60)}px"><canvas id="cFc"></canvas></div></div>
   </div>
-  <div class="card"><h2>Recurring charges detected</h2>${rec}</div>`;
+  <details class="card fold" id="fcRows" ${ui.fcRows?"open":""}><summary><h2>Forecast by category <span class="hint">· line by line</span></h2></summary>
+    <p class="hint" style="margin:0 0 8px">Click a row for its transactions.</p><table><thead><tr><th>Category</th><th>Type</th><th class="n">Spent so far</th><th class="n">${mName.slice(0,3)} projected</th><th class="n">${nName.slice(0,3)} projected</th><th class="n">Budget</th><th>Based on</th></tr></thead>
+      <tbody>${rows}</tbody><tfoot><tr><th>Total</th><th></th><th class="n">${money(T("actual"))}</th><th class="n">${money(T("thisMonth"))}</th><th class="n">${money(T("nextMonth"))}</th><th></th><th></th></tr></tfoot></table></details>
+  <details class="card fold" id="fcRec" ${ui.fcRec?"open":""}><summary><h2>Recurring charges detected <span class="hint">· ${f.rec.length}</span></h2></summary>${rec}</details>`;
 };
 AFTER.forecast=()=>{
+  $("#fcRows").ontoggle=e=>{ ui.fcRows=e.target.open; };
+  $("#fcRec").ontoggle=e=>{ ui.fcRec=e.target.open; };
   $("#acctSel") && ($("#acctSel").onchange=e=>{ ui.account=e.target.value; render(); });
   const f=forecast(); if(!f) return;
   $$("tr[data-cat]").forEach(r=>r.onclick=()=>openDrawer({categories:[r.dataset.cat], months:[f.mS.slice(0,7)], periodLabel:monthLabel(f.mS.slice(0,7))}));
@@ -1790,6 +1813,122 @@ function renameCategory(old, name){
   c.name=name;
   S.transactions.forEach(t=>{ if(t.category===old) t.category=name; }); S.rules.forEach(r=>{ if(r.category===old) r.category=name; }); S.bills.forEach(b=>{ if(b.category===old) b.category=name; });
 }
+
+/* =====================================================================
+   Help: the "Getting started" guide, built into the app so it works
+   offline and for every household. Opened by the ? button (top right).
+   ===================================================================== */
+const HELP_HTML = `
+<p>Open the app at <b>ol-zekia.github.io</b>, import your bank's CSV exports, and see where your money goes by month, category, needs and wants. Setup takes about 15 minutes on a computer, then 2 minutes per phone.</p>
+
+<h3>Your data stays yours</h3>
+<ul>
+  <li><b>Nothing to install.</b> It runs in your web browser on a computer or phone.</li>
+  <li><b>Encrypted with your own passphrase.</b> Everything is locked on your device before it's saved. Only people who know your household's passphrase can open it.</li>
+  <li><b>Nobody else can see it.</b> The website holds only the app, never anyone's data. The person who runs the site can't see your finances, and other households can't either.</li>
+  <li><b>Sync through your own Dropbox.</b> If you connect your household's Dropbox, the app saves one encrypted file there so your phones and computers show the same data. Dropbox can't read it.</li>
+</ul>
+
+<h3>Before you start</h3>
+<ul>
+  <li><b>A computer</b> with Chrome, Firefox, Edge or Safari. Banks usually only let you download CSV files from Internet Banking on a computer, not in their phone apps.</li>
+  <li><b>Internet Banking access</b> for each account you want to track: everyday, savings and credit cards. NAB, CommBank, ANZ and Westpac are recognised automatically; other banks work too.</li>
+  <li><b>A passphrase</b> for your household, at least 8 characters. A short sentence is easy to remember, for example four unrelated words. Write it down and keep it somewhere safe.</li>
+  <li><b>A Dropbox account for your household</b> (the free plan is plenty), if you want your data on more than one device. Everyone in the household uses this same account in the app.</li>
+</ul>
+
+<h3>First-time setup on a computer</h3>
+<ol>
+  <li><b>Open the app.</b> Go to ol-zekia.github.io.</li>
+  <li><b>Create your vault.</b> Type your passphrase twice and click <b>Create my vault</b>.
+    <ul><li>Leave <b>Remember on this device</b> ticked on your own computer, so it opens without the passphrase next time. Untick it on a shared computer.</li></ul></li>
+  <li><b>Add your names.</b> Go to <b>Data → Household names</b> and replace "Person 1" and "Person 2" with your names. These are used for the income boxes.</li>
+  <li><b>Download your transactions.</b> In each bank's Internet Banking, open an account, choose <b>Export</b> or <b>Download transactions</b>, pick <b>CSV</b>, and choose a date range. Three to six months is a good start.</li>
+  <li><b>Import each file.</b>
+    <ol>
+      <li>Go to <b>Import</b> and drop the file in (or click to choose it).</li>
+      <li>Under <b>Account</b>, choose <b>+ New account</b>, give it a name (e.g. "CommBank everyday"), and pick the bank and type: credit card, everyday or savings.</li>
+      <li>Check for a green <b>Reconciled</b> line. It means every balance added up and nothing was missed.</li>
+      <li>Click <b>Save transactions</b>. Repeat for each account.</li>
+    </ol></li>
+  <li><b>Fix anything that looks wrong while importing.</b>
+    <ul>
+      <li>Columns mixed up, or an unfamiliar bank: click <b>Columns look wrong?</b> and choose which column is the date, description and amount. The app remembers this for that account.</li>
+      <li>A credit card where purchases show as positive numbers: tick <b>Flip signs</b>.</li>
+    </ul></li>
+  <li><b>Tidy up in Review.</b>
+    <ul>
+      <li>Pick a category for anything <b>Uncategorised</b>. Click <b>+ rule</b> on merchants you'll see again, so they're sorted automatically from now on.</li>
+      <li>Find a salary deposit, click <b>+ rule</b>, and choose <b>Income: (your name)</b>. From then on, income fills in by itself.</li>
+      <li>Money moved between your own accounts (like paying off a credit card) is matched up automatically and isn't counted as spending.</li>
+    </ul></li>
+  <li><b>Set budgets.</b> In <b>Categories &amp; budgets</b>, click <b>Fill empty budgets with suggestions</b> (worked out from your history), then adjust any you like.</li>
+  <li><b>Check needs and wants.</b> In <b>Needs &amp; wants</b>, mark each category as a need, a want or not counted.</li>
+  <li><b>Add big bills.</b> In <b>Big bills</b>, add large payments that come up now and then, like car rego, insurance or council rates, so they appear in your forecast.</li>
+  <li><b>Turn on sync.</b> Go to <b>Data → Connect Dropbox</b>, sign in with your household's Dropbox account, and click <b>Allow</b>. The badge at the top changes to <b>Synced</b>.</li>
+</ol>
+
+<h3>Adding phones and other devices</h3>
+<p>Do this on every phone, tablet or extra computer in your household, after the computer setup above.</p>
+<ol>
+  <li>Open ol-zekia.github.io.</li>
+  <li>Tap <b>Connect Dropbox</b> and sign in with <b>the same household Dropbox account</b>. Tap <b>Allow</b>.</li>
+  <li>Enter your household passphrase and tap <b>Unlock</b>. Your data appears.</li>
+  <li>Add it to your Home Screen so it opens like an app:
+    <ul>
+      <li><b>iPhone (Safari):</b> tap Share, then <b>Add to Home Screen</b>.</li>
+      <li><b>Android (Chrome):</b> tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</li>
+    </ul></li>
+</ol>
+<p>Phones are best for looking at the dashboard and downloading the Excel file. Do imports on a computer.</p>
+
+<h3>Every month (about 5 minutes)</h3>
+<ol>
+  <li>Download a new CSV from each bank. Overlapping dates are fine: anything already imported is skipped.</li>
+  <li><b>Import</b> the files. The app picks the right account by itself.</li>
+  <li>Glance at <b>Review</b> for anything Uncategorised (a red number shows on the tab).</li>
+  <li>Check the <b>Dashboard</b>: spending by category, needs and wants against your income, and budgets.</li>
+  <li>Once in a while, <b>Data → Download backup</b> and keep the file somewhere private (see below).</li>
+</ol>
+
+<h3>Keeping your data safe</h3>
+<p><b>If everyone forgets the passphrase, the data can't be recovered</b> by anyone, including whoever runs the website. That's what keeps it private. So:</p>
+<ul>
+  <li><b>Keep the passphrase somewhere safe</b>, such as a password manager or written down at home.</li>
+  <li><b>Forgot it, but a device is still unlocked?</b> On that device, go to <b>Data → Change passphrase</b>. You don't need the old one there. Other devices ask for the new one next time they sync.</li>
+  <li><b>Download a backup now and then</b> (<b>Data → Download backup</b>). It saves a file to your Downloads folder. It is <i>not</i> encrypted, so keep it private. If the passphrase is ever lost, you can start again from it with <b>Restore from a backup file…</b>.</li>
+  <li><b>Lock the app</b> with <b>🔒 Lock</b> on a shared or borrowed device, and keep a screen lock on your phone.</li>
+</ul>
+<p><b>What's in your Dropbox:</b> one file, <b>Dropbox → Apps → (the app's folder) → household.etvault</b>. It holds all your household's data, encrypted. The app can't see anything else in your Dropbox. Your original bank CSV files aren't kept anywhere.</p>
+
+<h3>If something goes wrong</h3>
+<table>
+  <thead><tr><th>Problem</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td>A file's columns are mixed up, or your bank isn't recognised</td><td>On the Import screen, click <b>Columns look wrong?</b> and choose each column once.</td></tr>
+    <tr><td>Credit card purchases show as money coming in</td><td>Tick <b>Flip signs</b> when importing that card.</td></tr>
+    <tr><td>A red <b>Doesn't reconcile</b> message</td><td>Some rows may be missing or doubled. Download the file again from the bank and re-import it.</td></tr>
+    <tr><td>Sync badge says <b>Offline</b> or <b>Sync paused</b></td><td>Your changes are saved on the device and sync when you're back online.</td></tr>
+    <tr><td>Sync badge says <b>Reconnect Dropbox</b></td><td>Go to <b>Data → Connect Dropbox</b> and sign in again.</td></tr>
+    <tr><td>A device asks for a <b>new passphrase</b></td><td>Someone changed it. Enter the new one on that device's <b>Data</b> page.</td></tr>
+    <tr><td>New phone, or browser data was cleared</td><td>Open the link, <b>Connect Dropbox</b>, enter the passphrase. Everything comes back.</td></tr>
+    <tr><td>Everyone forgot the passphrase</td><td>Restore from a backup file if you have one, or re-import your bank CSVs. Before starting fresh, delete <b>household.etvault</b> from the app's folder in Dropbox.</td></tr>
+    <tr><td>Dropbox shows an error when connecting</td><td>Contact the person who shared this app with you.</td></tr>
+  </tbody>
+</table>`;
+
+function openHelp(){
+  const host=$("#helpHost");
+  host.innerHTML=`<div class="shade" data-hclose></div><aside class="drawer help" role="dialog" aria-label="Help: getting started">
+    <div class="dh"><div><h2 style="margin:0">Getting started</h2><div class="muted" style="font-size:13px">How to set up and use the household expense tracker</div></div>
+    <button class="x" data-hclose aria-label="Close help">×</button></div>
+    <div class="db helpBody">${HELP_HTML}</div></aside>`;
+  host.querySelectorAll("[data-hclose]").forEach(b=>b.onclick=closeHelp);
+  host.querySelector(".x").focus();
+}
+function closeHelp(){ $("#helpHost").innerHTML=""; $("#helpBtn")?.focus(); }
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && $("#helpHost")?.innerHTML) closeHelp(); });
+document.addEventListener("click", e=>{ if(e.target.closest("#helpBtn")) openHelp(); });
 
 /* ---- start ---- */
 window.__app={suggestBudgets,parseDates,readNabCSV,readBankFile,applyLayout,detectLayout,checkBalances,saveRows,pairTransfers,forecast,spending,selectedMonths,
