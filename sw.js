@@ -1,5 +1,5 @@
 // Offline support: always try the network first (so updates arrive straight away), fall back to the saved copy.
-const CACHE = "et-4.1.0-28e1bc1be2";
+const CACHE = "et-4.1.1-d00327c16f";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

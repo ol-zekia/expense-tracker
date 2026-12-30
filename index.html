@@ -214,7 +214,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 </script>
 <script>
 "use strict";
-const APP_VERSION="4.1.0";
+const APP_VERSION="4.1.1";
 // Older Safari (macOS Catalina): Array.prototype.at
 if(!Array.prototype.at) Object.defineProperty(Array.prototype,"at",{value:function(i){i=Math.trunc(i)||0;if(i<0)i+=this.length;return this[i];}});
 /* =====================================================================
@@ -862,7 +862,6 @@ VIEWS.forecast=()=>{
   const mName=MONTH_FULL[+f.mS.slice(5,7)-1], nName=MONTH_FULL[+f.nS.slice(5,7)-1];
   const T=k=>sum(f.rows.map(r=>r[k]));
   const inc=incomeTotal([f.mS.slice(0,7)]), incN=incomeTotal([f.nS.slice(0,7)]);
-  const over=f.rows.filter(r=>r.budget>0 && r.thisMonth>r.budget);
   const rows=f.rows.map(r=>`<tr class="click" data-cat="${esc(r.category)}"><td>${esc(r.category)}</td><td><span class="tag">${r.kind}</span></td><td class="n">${money(r.actual)}</td><td class="n">${money(r.thisMonth)}</td>
     <td class="n">${money(r.nextMonth)}${r.spread!=null?` <span class="muted">±${money0(r.spread)}</span>`:""}</td><td class="n">${r.budget>0?money(+r.budget):'<span class="muted">—</span>'}</td><td class="muted" style="font-size:12.5px">${r.basis}</td></tr>`).join("");
   const rec=f.rec.length ? `<table><thead><tr><th>Merchant</th><th>Category</th><th class="n">Every</th><th class="n">Typical</th><th class="n">≈ per month</th><th>Next expected</th><th class="n">Seen</th></tr></thead><tbody>${
@@ -870,7 +869,6 @@ VIEWS.forecast=()=>{
     : `<p class="muted">None yet. A merchant needs 3+ charges at a steady interval and amount.</p>`;
   return `<div class="ptop"><h1>Forecast</h1>${acctSelect()}<span class="muted">Based on data up to <b style="color:var(--text)">${niceDate(f.asOf)}</b> · ${f.winDays} days used for daily rates · ${f.fullMonths} complete month(s) of history</span></div>
   ${f.fullMonths<3?`<div class="note info">With fewer than 3 complete months, day-to-day categories are projected from your average daily spend, and bills from recurring charges, your Big bills list, or the budget you set. Import more months to switch to a 3-month weighted average with a ± range.</div>`:""}
-  ${over.map(r=>`<div class="note warn"><b>${esc(r.category)}</b> is on track for ${money(r.thisMonth)} against a ${money(+r.budget)} budget.</div>`).join("")}
   <div class="g12">
     <div class="card s3 kpi"><div class="l">Spent so far in ${mName}</div><div class="v">${money(T("actual"))}</div></div>
     <div class="card s3 kpi"><div class="l">Projected ${mName} total</div><div class="v">${money(T("thisMonth"))}</div><div class="d muted">${f.daysLeft} days left${inc?` · ${money(inc-T("thisMonth"))} left of income`:""}</div></div>
@@ -878,16 +876,13 @@ VIEWS.forecast=()=>{
     <div class="card s3 kpi"><div class="l">Big bills in ${nName}</div><div class="v">${money(sum(Object.values(billsBetween(f.nS,monthEnd(f.nS)))))}</div><div class="d"><button class="link" data-tab="bills">Manage big bills</button></div></div>
   </div>
   <div class="g12">
-    <div class="card s12"><h2>${mName}: spent so far vs still to come</h2><div class="chart" style="height:${Math.max(280,f.rows.length*28+60)}px"><canvas id="cFc"></canvas></div></div>
+    <div class="card s5"><h2>${mName}: spent so far vs still to come</h2><div class="chart" style="height:${Math.max(280,f.rows.length*28+60)}px"><canvas id="cFc"></canvas></div></div>
+    <div class="card s7"><h2>By category <span class="hint">· click a row for its transactions</span></h2><table><thead><tr><th>Category</th><th>Type</th><th class="n">Spent so far</th><th class="n">${mName.slice(0,3)} projected</th><th class="n">${nName.slice(0,3)} projected</th><th class="n">Budget</th><th>Based on</th></tr></thead>
+      <tbody>${rows}</tbody><tfoot><tr><th>Total</th><th></th><th class="n">${money(T("actual"))}</th><th class="n">${money(T("thisMonth"))}</th><th class="n">${money(T("nextMonth"))}</th><th></th><th></th></tr></tfoot></table></div>
   </div>
-  <details class="card fold" id="fcRows" ${ui.fcRows?"open":""}><summary><h2>Forecast by category <span class="hint">· line by line</span></h2></summary>
-    <p class="hint" style="margin:0 0 8px">Click a row for its transactions.</p><table><thead><tr><th>Category</th><th>Type</th><th class="n">Spent so far</th><th class="n">${mName.slice(0,3)} projected</th><th class="n">${nName.slice(0,3)} projected</th><th class="n">Budget</th><th>Based on</th></tr></thead>
-      <tbody>${rows}</tbody><tfoot><tr><th>Total</th><th></th><th class="n">${money(T("actual"))}</th><th class="n">${money(T("thisMonth"))}</th><th class="n">${money(T("nextMonth"))}</th><th></th><th></th></tr></tfoot></table></details>
-  <details class="card fold" id="fcRec" ${ui.fcRec?"open":""}><summary><h2>Recurring charges detected <span class="hint">· ${f.rec.length}</span></h2></summary>${rec}</details>`;
+  <div class="card"><h2>Recurring charges detected</h2>${rec}</div>`;
 };
 AFTER.forecast=()=>{
-  $("#fcRows").ontoggle=e=>{ ui.fcRows=e.target.open; };
-  $("#fcRec").ontoggle=e=>{ ui.fcRec=e.target.open; };
   $("#acctSel") && ($("#acctSel").onchange=e=>{ ui.account=e.target.value; render(); });
   const f=forecast(); if(!f) return;
   $$("tr[data-cat]").forEach(r=>r.onclick=()=>openDrawer({categories:[r.dataset.cat], months:[f.mS.slice(0,7)], periodLabel:monthLabel(f.mS.slice(0,7))}));
